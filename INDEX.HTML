@@ -1,0 +1,230 @@
+<!DOCTYPE html>  <html lang="ar" dir="rtl">  
+<head>  
+<meta charset="UTF-8">  
+<meta name="viewport" content="width=device-width, initial-scale=1.0">  
+<title>تقسيم النقل التجاري</title>  <style>  
+body {  
+    font-family: Tahoma, Arial;  
+    background: #eef2f5;  
+    padding: 10px;  
+}  
+  
+.container {  
+    max-width: 540px;  
+    margin: auto;  
+    background: #fff;  
+    border-radius: 12px;  
+    padding: 15px;  
+    box-shadow: 0 6px 20px rgba(0,0,0,.15);  
+}  
+  
+h2, h3 {  
+    text-align: center;  
+    margin: 6px 0;  
+}  
+  
+label {  
+    font-weight: bold;  
+    margin-top: 6px;  
+    display: block;  
+}  
+  
+input, select {  
+    width: 100%;  
+    padding: 10px;  
+    margin-top: 4px;  
+    border-radius: 8px;  
+    border: 1px solid #ccc;  
+}  
+  
+button {  
+    width: 100%;  
+    padding: 12px;  
+    margin-top: 8px;  
+    border-radius: 10px;  
+    border: none;  
+    font-size: 15px;  
+    cursor: pointer;  
+}  
+  
+.add { background: #28a745; color: white; }  
+.calc { background: #007bff; color: white; }  
+.reset { background: #dc3545; color: white; }  
+  
+table {  
+    width: 100%;  
+    border-collapse: collapse;  
+    margin-top: 10px;  
+    font-size: 13px;  
+}  
+  
+th, td {  
+    border: 1px solid #ddd;  
+    padding: 5px;  
+    text-align: center;  
+}  
+  
+th {  
+    background: #f1f1f1;  
+}  
+  
+.history {  
+    margin-top: 15px;  
+    font-size: 13px;  
+    background: #fafafa;  
+    padding: 10px;  
+    border-radius: 8px;  
+}  
+  
+.total {  
+    margin-top: 8px;  
+    font-weight: bold;  
+    text-align: center;  
+}  
+</style>  </head>  <body>  <div class="container">  
+    <h2>🚚 تقسيم النقل التجاري (دج)</h2>  <label>قيمة النقل الكلية (دج)</label>  
+<input type="number" id="shipping">  
+
+<h3>📄 إضافة وصلة</h3>  
+<input type="text" id="receiptName" placeholder="رقم الوصلة">  
+<input type="number" id="receiptValue" placeholder="قيمة الوصلة (دج)">  
+<button class="add" onclick="addReceipt()">➕ إضافة وصلة</button>  
+
+<h3>📦 إضافة سلعة</h3>  
+<select id="receiptSelect"></select>  
+<input type="text" id="itemName" placeholder="اسم السلعة">  
+<input type="number" id="itemPrice" placeholder="سعر السلعة (دج)">  
+<button class="add" onclick="addItem()">➕ إضافة سلعة</button>  
+
+<table>  
+    <thead>  
+        <tr>  
+            <th>الوصلة</th>  
+            <th>السلعة</th>  
+            <th>السعر</th>  
+            <th>نصيب النقل</th>  
+            <th>السعر النهائي</th>  
+        </tr>  
+    </thead>  
+    <tbody id="table"></tbody>  
+</table>  
+
+<button class="calc" onclick="calculate()">🧮 احسب واحفظ العملية</button>  
+<button class="reset" onclick="resetAll()">♻️ عملية جديدة</button>  
+
+<div class="total" id="total"></div>  
+
+<div class="history" id="history">  
+    <strong>📚 العمليات المحفوظة</strong>  
+</div>
+
+</div>  <script>  
+let receipts = [];  
+let history = JSON.parse(localStorage.getItem("history")) || [];  
+  
+function saveHistory(data) {  
+    history.push(data);  
+    localStorage.setItem("history", JSON.stringify(history));  
+    renderHistory();  
+}  
+  
+function renderHistory() {  
+    historyDiv.innerHTML = "<strong>📚 العمليات المحفوظة</strong><br>";  
+    history.forEach(h => {  
+        historyDiv.innerHTML += `🕒 ${h.date} — نقل: ${h.shipping} دج<br>`;  
+    });  
+}  
+  
+function addReceipt() {  
+    if (!receiptName.value || receiptValue.value <= 0) return;  
+    receipts.push({ name: receiptName.value, value: +receiptValue.value, items: [] });  
+    receiptName.value = "";  
+    receiptValue.value = "";  
+    updateSelect();  
+}  
+  
+function updateSelect() {  
+    receiptSelect.innerHTML = "";  
+    receipts.forEach((r, i) => {  
+        receiptSelect.innerHTML += `<option value="${i}">${r.name}</option>`;  
+    });  
+}  
+  
+function addItem() {  
+    if (!itemName.value || itemPrice.value <= 0) return;  
+    receipts[receiptSelect.value].items.push({  
+        name: itemName.value,  
+        price: +itemPrice.value  
+    });  
+    itemName.value = "";  
+    itemPrice.value = "";  
+    render();  
+}  
+  
+function render() {  
+    table.innerHTML = "";  
+    receipts.forEach(r => {  
+        r.items.forEach(i => {  
+            table.innerHTML += `  
+            <tr>  
+                <td>${r.name}</td>  
+                <td>${i.name}</td>  
+                <td>${i.price} دج</td>  
+                <td>-</td>  
+                <td>-</td>  
+            </tr>`;  
+        });  
+    });  
+}  
+  
+function calculate() {  
+    const shipping = +shippingInput.value;  
+    if (shipping <= 0) return alert("أدخل قيمة النقل");  
+  
+    const totalReceipts = receipts.reduce((s, r) => s + r.value, 0);  
+    table.innerHTML = "";  
+  
+    receipts.forEach(r => {  
+        const receiptShare = (r.value / totalReceipts) * shipping;  
+        const itemsTotal = r.items.reduce((s, i) => s + i.price, 0);  
+  
+        r.items.forEach(i => {  
+            const itemShare = (i.price / itemsTotal) * receiptShare;  
+            table.innerHTML += `  
+            <tr>  
+                <td>${r.name}</td>  
+                <td>${i.name}</td>  
+                <td>${i.price} دج</td>  
+                <td>${itemShare.toFixed(2)} دج</td>  
+                <td>${(i.price + itemShare).toFixed(2)} دج</td>  
+            </tr>`;  
+        });  
+    });  
+  
+    const now = new Date().toLocaleString("ar-DZ");  
+    saveHistory({ date: now, shipping });  
+  
+    total.innerText = "✔️ تم حفظ العملية — نقل: " + shipping + " دج";  
+}  
+  
+function resetAll() {  
+    receipts = [];  
+    table.innerHTML = "";  
+    total.innerText = "";  
+    shippingInput.value = "";  
+    updateSelect();  
+}  
+  
+const receiptName = document.getElementById("receiptName");  
+const receiptValue = document.getElementById("receiptValue");  
+const receiptSelect = document.getElementById("receiptSelect");  
+const itemName = document.getElementById("itemName");  
+const itemPrice = document.getElementById("itemPrice");  
+const shippingInput = document.getElementById("shipping");  
+const table = document.getElementById("table");  
+const total = document.getElementById("total");  
+const historyDiv = document.getElementById("history");  
+  
+renderHistory();  
+</script>  </body>  
+</html>
